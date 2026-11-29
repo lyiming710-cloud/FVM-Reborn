@@ -1,0 +1,64 @@
+name: Sync upstream v3.1.2 into main
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/sync-upstream-v312.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Merge upstream v3.1.2 and push main
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "lyiming710-cloud"
+          git config user.email "lyiming710-cloud@users.noreply.github.com"
+
+          git remote add upstream https://github.com/Spring-SG/FVM-Reborn.git 2>/dev/null || true
+          git fetch upstream main
+          git merge --no-commit --no-ff upstream/main || true
+
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+
+          p = Path("objects/obj_file_manager/Other_3.gml")
+          t = p.read_text(encoding="utf-8")
+          t = re.sub(
+              r"<<<<<<< HEAD\n.*?=======\n.*?>>>>>>> upstream/main\n",
+              "if (os_type == os_windows && native_stop_mouse_limit != undefined && global.mouse_limit_enabled) {\n",
+              t,
+              count=1,
+              flags=re.DOTALL,
+          )
+          p.write_text(t, encoding="utf-8")
+
+          p = Path("objects/obj_file_manager/Step_0.gml")
+          t = p.read_text(encoding="utf-8")
+          t = re.sub(
+              r"<<<<<<< HEAD\n\}\n=======\n\n>>>>>>> upstream/main\n",
+              "}\n",
+              t,
+              count=1,
+              flags=re.DOTALL,
+          )
+          p.write_text(t, encoding="utf-8")
+          PY
+
+          python3 .github/scripts/ios_source_audit.py
+          git add -A
+          git commit -m "Sync upstream FVM-Reborn v3.1.2 (0197d0e) into iOS port"
+          git push origin HEAD:main
